@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ProStore Shopping Cart</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+<style>
+
+*{
+box-sizing:border-box;
+margin:0;
+padding:0;
+font-family:Poppins
+}
+
+body{
+background:#f5f5f5;
+color:#222;
+transition:.3s
+}
+
+body.dark{
+background:#111;
+color:#eee
+}
+
+/* HEADER */
+
+header{
+background:#000;
+color:white;
+display:flex;
+align-items:center;
+justify-content:space-between;
+gap:20px;
+padding:15px 25px;
+flex-wrap:wrap
+}
+
+nav{
+display:flex;
+align-items:center;
+gap:15px
+}
+
+nav a{
+color:white;
+text-decoration:none
+}
+
+.search{
+padding:10px;
+border:none;
+border-radius:6px;
+width:320px;
+}
+
+.dark-btn{
+background:#444;
+padding:8px 14px;
+font-size:16px;
+}
+
+/* LAYOUT */
+
+.container{
+max-width:1200px;
+margin:auto;
+padding:25px
+}
+
+.products{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+gap:20px
+}
+
+.card{
+background:white;
+padding:15px;
+border-radius:10px;
+box-shadow:0 4px 10px rgba(0,0,0,.15);
+transition:.3s
+}
+
+body.dark .card{
+background:#1e1e1e
+}
+
+.card:hover{
+transform:translateY(-6px)
+}
+
+.card img{
+width:100%;
+height:180px;
+object-fit:contain
+}
+
+.price{
+color:green;
+font-weight:600
+}
+
+.rating{
+color:orange;
+font-size:14px
+}
+
+.card-buttons{
+display:flex;
+gap:6px;
+margin-top:8px
+}
+
+button{
+padding:6px 10px;
+border:none;
+border-radius:6px;
+background:#007bff;
+color:white;
+cursor:pointer
+}
+
+.filters{
+margin:15px 0;
+display:flex;
+gap:10px;
+flex-wrap:wrap
+}
+
+.pagination{
+margin-top:20px
+}
+
+.pagination button{
+margin:3px
+}
+
+.hidden{
+display:none
+}
+
+.cart-item{
+display:flex;
+align-items:center;
+justify-content:space-between;
+gap:10px;
+background:white;
+padding:10px;
+margin-bottom:10px;
+border-radius:8px
+}
+
+body.dark .cart-item{
+background:#1e1e1e
+}
+
+.cart-item img{
+width:40px
+}
+
+/* MODAL */
+
+.modal{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,.6);
+display:none;
+align-items:center;
+justify-content:center;
+}
+
+.modal.show{
+display:flex
+}
+
+.modal-content{
+background:white;
+padding:25px;
+border-radius:10px;
+max-width:500px;
+width:90%;
+animation:popup .3s ease
+}
+
+body.dark .modal-content{
+background:#1e1e1e
+}
+
+@keyframes popup{
+from{transform:scale(.8);opacity:0}
+to{transform:scale(1);opacity:1}
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+
+<h2>AstraMart</h2>
+
+<input class="search" id="search" placeholder="Search products">
+
+<nav>
+<a href="#" onclick="showPage('shop')">Shop</a>
+<a href="#" onclick="showPage('cart')">Cart 🛒 (<span id="cartCount">0</span>)</a>
+<a href="#" onclick="showPage('wishlist')">Wishlist</a>
+<a href="#" onclick="showPage('orders')">Orders</a>
+<a href="#" onclick="showPage('admin')">Admin</a>
+</nav>
+
+<button class="dark-btn" onclick="toggleDark()">🌙</button>
+
+</header>
+
+<div class="container">
+
+<section id="shop">
+
+<h2>Products</h2>
+
+<div class="filters">
+
+<button onclick="filterCategory('all')">All</button>
+
+<button onclick="filterCategory('electronics')">Electronics</button>
+
+<button onclick="filterCategory('jewelery')">Jewelry</button>
+
+<button onclick="filterCategory(`men's clothing`)">Men</button>
+
+<button onclick="filterCategory(`women's clothing`)">Women</button>
+
+</div>
+
+<div class="products" id="productList"></div>
+
+<div class="pagination" id="pagination"></div>
+
+</section>
+
+<section id="cart" class="hidden">
+
+<h2>Your Cart</h2>
+
+<div id="cartItems"></div>
+
+<h3>Total: $<span id="cartTotal">0</span></h3>
+
+<button onclick="placeOrder()">Place Order</button>
+<button onclick="clearCart()">Clear Cart</button>
+
+</section>
+
+<section id="wishlist" class="hidden">
+
+<h2>Wishlist</h2>
+
+<div id="wishlistItems"></div>
+
+</section>
+
+<section id="orders" class="hidden">
+
+<h2>Order History</h2>
+
+<div id="orderList"></div>
+
+</section>
+
+<section id="admin" class="hidden">
+
+<h2>Admin Dashboard</h2>
+
+<button onclick="loadAdminProducts()">Load Products</button>
+
+<div id="adminProducts"></div>
+
+</section>
+
+</div>
+
+<div id="modal" class="modal">
+<div class="modal-content" id="modalContent"></div>
+</div>
+
+<script>
+
+let products=[]
+let filteredProducts=[]
+
+let cart=JSON.parse(localStorage.getItem("cart"))||[]
+let wishlist=JSON.parse(localStorage.getItem("wishlist"))||[]
+
+let currentPage=1
+const perPage=8
+
+async function loadProducts(){
+
+const res=await fetch("https://fakestoreapi.com/products")
+const data=await res.json()
+
+products=[...data,...data,...data]
+
+filteredProducts=[...products]
+
+render()
+
+}
+
+function render(){
+renderProducts()
+renderPagination()
+}
+
+function renderProducts(){
+
+const start=(currentPage-1)*perPage
+const list=filteredProducts.slice(start,start+perPage)
+
+const container=document.getElementById("productList")
+container.innerHTML=""
+
+list.forEach(p=>{
+
+container.innerHTML+=`
+
+<div class="card">
+
+<img src="${p.image}">
+
+<h4>${p.title.slice(0,40)}</h4>
+
+<p class="price">$${p.price}</p>
+
+<div class="rating">⭐ ${p.rating.rate}</div>
+
+<div class="card-buttons">
+
+<button onclick="details(${p.id})">View</button>
+<button onclick="addCart(${p.id})">Cart</button>
+<button onclick="addWishlist(${p.id})">♡</button>
+
+</div>
+
+</div>
+
+`
+
+})
+
+}
+
+function renderPagination(){
+
+const pages=Math.ceil(filteredProducts.length/perPage)
+
+let html=""
+
+for(let i=1;i<=pages;i++){
+html+=`<button onclick="changePage(${i})">${i}</button>`
+}
+
+document.getElementById("pagination").innerHTML=html
+
+}
+
+function changePage(p){
+currentPage=p
+renderProducts()
+}
+
+function filterCategory(cat){
+
+if(cat==="all") filteredProducts=[...products]
+else filteredProducts=products.filter(p=>p.category===cat)
+
+currentPage=1
+render()
+
+}
+
+function details(id){
+
+const p=products.find(x=>x.id===id)
+
+const box=document.getElementById("modalContent")
+
+box.innerHTML=`
+
+<h2>${p.title}</h2>
+
+<img src="${p.image}" width="150">
+
+<p>${p.description}</p>
+
+<p class="price">$${p.price}</p>
+
+Quantity:
+<input id="qty" type="number" value="1" min="1">
+
+<br><br>
+
+<button onclick="addCart(${p.id})">Add To Cart</button>
+<button onclick="closeModal()">Close</button>
+
+`
+
+document.getElementById("modal").classList.add("show")
+
+}
+
+function closeModal(){
+document.getElementById("modal").classList.remove("show")
+}
+
+function addCart(id){
+
+const qty=document.getElementById("qty")?.value||1
+const product=products.find(p=>p.id===id)
+
+for(let i=0;i<qty;i++) cart.push(product)
+
+localStorage.setItem("cart",JSON.stringify(cart))
+updateCart()
+
+}
+
+function updateCart(){
+
+document.getElementById("cartCount").innerText=cart.length
+renderCart()
+
+}
+
+function renderCart(){
+
+const box=document.getElementById("cartItems")
+box.innerHTML=""
+
+let total=0
+
+cart.forEach((item,i)=>{
+
+total+=item.price
+
+box.innerHTML+=`
+
+<div class="cart-item">
+
+<img src="${item.image}">
+
+<span>${item.title.slice(0,20)}</span>
+
+<span>$${item.price}</span>
+
+<button onclick="removeCart(${i})">Remove</button>
+
+</div>
+
+`
+
+})
+
+document.getElementById("cartTotal").innerText=total.toFixed(2)
+
+}
+
+function removeCart(i){
+
+cart.splice(i,1)
+localStorage.setItem("cart",JSON.stringify(cart))
+updateCart()
+
+}
+
+function clearCart(){
+
+cart=[]
+localStorage.removeItem("cart")
+updateCart()
+
+}
+
+function addWishlist(id){
+
+const p=products.find(x=>x.id===id)
+wishlist.push(p)
+
+localStorage.setItem("wishlist",JSON.stringify(wishlist))
+renderWishlist()
+
+}
+
+function renderWishlist(){
+
+const box=document.getElementById("wishlistItems")
+box.innerHTML=""
+
+wishlist.forEach(p=>{
+
+box.innerHTML+=`
+
+<div class="cart-item">
+${p.title.slice(0,25)}
+<span>$${p.price}</span>
+</div>
+
+`
+
+})
+
+}
+
+function placeOrder(){
+
+const orders=JSON.parse(localStorage.getItem("orders"))||[]
+
+orders.push({
+date:new Date().toLocaleString(),
+items:cart,
+total:cart.reduce((t,p)=>t+p.price,0)
+})
+
+localStorage.setItem("orders",JSON.stringify(orders))
+
+cart=[]
+localStorage.removeItem("cart")
+
+updateCart()
+loadOrders()
+
+alert("Order placed successfully")
+
+}
+
+function loadOrders(){
+
+const orders=JSON.parse(localStorage.getItem("orders"))||[]
+const box=document.getElementById("orderList")
+
+box.innerHTML=""
+
+orders.forEach(o=>{
+
+box.innerHTML+=`
+
+<div class="cart-item">
+Order ${o.date}
+<span>$${o.total}</span>
+</div>
+
+`
+
+})
+
+}
+
+function loadAdminProducts(){
+
+const box=document.getElementById("adminProducts")
+box.innerHTML=""
+
+products.forEach(p=>{
+
+box.innerHTML+=`
+
+<div class="cart-item">
+${p.title.slice(0,25)}
+<span>$${p.price}</span>
+</div>
+
+`
+
+})
+
+}
+
+function toggleDark(){
+document.body.classList.toggle("dark")
+}
+
+function showPage(page){
+
+["shop","cart","wishlist","orders","admin"].forEach(p=>{
+document.getElementById(p).classList.add("hidden")
+})
+
+document.getElementById(page).classList.remove("hidden")
+
+}
+
+document.getElementById("search").addEventListener("input",e=>{
+
+const text=e.target.value.toLowerCase()
+
+filteredProducts=products.filter(p=>p.title.toLowerCase().includes(text))
+
+currentPage=1
+render()
+
+})
+
+loadProducts()
+updateCart()
+renderWishlist()
+loadOrders()
+
+</script>
+
+</body>
+</html>
